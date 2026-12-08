@@ -1,0 +1,284 @@
+<app-header />
+
+<main class="home page">
+  <div class="container">
+    @if (showScanBanner()) {
+      <a class="scan-banner" routerLink="/setup">
+        <span class="scan-banner__icon">
+          @if (scanRunning()) {
+            <span class="spinner"></span>
+          } @else {
+            <app-icon name="refresh" [size]="19" />
+          }
+        </span>
+        <span class="scan-banner__copy">
+          <span class="scan-banner__title">{{ scanLabel() }}</span>
+          @if (scanRunning()) {
+            <span class="scan-banner__meta">
+              {{ scan()?.done ?? 0 }} of {{ scan()?.total ?? 0 }} processed
+              @if (failedCount() > 0) {
+                · {{ failedCount() }} failed
+              }
+            </span>
+          } @else {
+            <span class="scan-banner__meta">
+              Open Setup to resume where you left off
+            </span>
+          }
+        </span>
+        @if (scanRunning() && (scan()?.total ?? 0) > 0) {
+          <span class="scan-banner__progress" aria-hidden="true">
+            <span class="progress-track">
+              <span class="progress-fill" [style.width.%]="scanPercent()"></span>
+            </span>
+            <span class="scan-banner__percent">{{ scanPercent() }}%</span>
+          </span>
+        }
+        <app-icon class="scan-banner__arrow" name="chevron-right" [size]="17" />
+      </a>
+    }
+
+    <section class="home-hero">
+      <div class="home-hero__copy animate-in">
+        <span class="eyebrow">Everafter · Family album</span>
+        <h1>
+          Find every photo<br />
+          <em>you're in.</em>
+        </h1>
+        <p class="lead">
+          A private album for the people you love. Take one quick selfie and
+          we'll gather the moments you appear in — nothing else.
+        </p>
+
+        <div class="hero-chips">
+          <span class="chip chip--ok">
+            <span class="chip-dot"></span>
+            {{ readyCount() }} photo{{ readyCount() === 1 ? '' : 's' }} ready
+          </span>
+          @if (faceCount() > 0) {
+            <span class="chip">
+              {{ faceCount() }} face{{ faceCount() === 1 ? '' : 's' }} remembered
+            </span>
+          }
+          @if (folder(); as album) {
+            <span class="chip chip--gold hero-album" [title]="album.name">
+              <app-icon name="folder" [size]="13" />
+              <span class="truncate">{{ album.name }}</span>
+            </span>
+          }
+        </div>
+
+        <p class="hero-privacy">
+          <span class="hero-privacy__icon">
+            <app-icon name="shield" [size]="17" />
+          </span>
+          <span>
+            <strong>Private by design.</strong>
+            Selfies are never saved. Face data lives only on your family
+            server.
+          </span>
+        </p>
+
+        <div class="hero-flourish" aria-hidden="true">
+          <span></span>
+          <app-icon name="heart" [size]="14" />
+          <span></span>
+        </div>
+      </div>
+
+      <div class="finder card animate-in animate-in--delay-1" id="find-your-photos">
+        <div class="finder__head">
+          <span class="eyebrow eyebrow--dark">Look for you</span>
+          <h2>Start with<br /><em>your face.</em></h2>
+          <p>
+            A clear, front-facing photo works best. No account, no profile —
+            just a moment of you.
+          </p>
+        </div>
+
+        @if (readyCount() === 0) {
+          <div class="notice notice--info finder__notice">
+            <app-icon class="notice__icon" name="info" [size]="17" />
+            <span>
+              @if (scanRunning()) {
+                The first scan is still running. You can search now, but
+                results may be incomplete.
+              } @else {
+                No photos are indexed yet.
+                <a routerLink="/setup">Open Setup</a> to start your first scan.
+              }
+            </span>
+          </div>
+        }
+
+        @if (!previewUrl()) {
+          <div
+            class="drop-zone"
+            [class.is-drag]="dragActive()"
+            (dragover)="onDragOver($event)"
+            (dragleave)="onDragLeave($event)"
+            (drop)="onDrop($event)"
+          >
+            <div class="drop-zone__orb">
+              <app-icon name="image" [size]="30" />
+            </div>
+            <h3>Add a photo of yourself</h3>
+            <p>Face the camera in soft light, with just you in the frame.</p>
+
+            <div class="finder-actions">
+              <button
+                type="button"
+                class="btn btn-primary"
+                (click)="cameraInput.click()"
+              >
+                <app-icon name="camera" [size]="18" />
+                Take a selfie
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                (click)="uploadInput.click()"
+              >
+                <app-icon name="upload" [size]="17" />
+                Upload a photo
+              </button>
+            </div>
+            <span class="drop-hint">or drop a photo here</span>
+          </div>
+        } @else {
+          <div class="selfie-preview">
+            <img [src]="previewUrl()" alt="Your selected selfie preview" />
+            <div class="selfie-preview__top">
+              <span class="chip chip--gold">
+                <app-icon name="sparkles" [size]="12" />
+                Ready to search
+              </span>
+              <button
+                type="button"
+                class="btn btn-icon selfie-preview__close"
+                (click)="clearSelection()"
+                aria-label="Remove this photo"
+                title="Remove this photo"
+              >
+                <app-icon name="close" [size]="16" />
+              </button>
+            </div>
+            <div class="selfie-preview__bottom">
+              <span class="truncate">{{ selectedFile()?.name }}</span>
+              <span>Never saved</span>
+            </div>
+          </div>
+
+          @if (error()) {
+            <div class="field-error finder__error" role="alert">
+              <app-icon name="alert" [size]="16" />
+              <span>{{ error() }}</span>
+            </div>
+          }
+
+          <button
+            type="button"
+            class="btn btn-primary btn-lg btn-block finder__search"
+            (click)="search()"
+            [disabled]="searching()"
+          >
+            @if (searching()) {
+              <span class="spinner"></span>
+              Looking for you…
+            } @else {
+              <app-icon name="search" [size]="18" />
+              Find my photos
+            }
+          </button>
+
+          <div class="finder__secondary">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              (click)="cameraInput.click()"
+            >
+              <app-icon name="camera" [size]="15" />
+              Retake
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              (click)="uploadInput.click()"
+            >
+              <app-icon name="upload" [size]="15" />
+              Choose another
+            </button>
+          </div>
+        }
+
+        @if (!previewUrl() && error()) {
+          <div class="field-error finder__error" role="alert">
+            <app-icon name="alert" [size]="16" />
+            <span>{{ error() }}</span>
+          </div>
+        }
+
+        <p class="finder__privacy">
+          <app-icon name="shield" [size]="13" />
+          Your selfie is processed in memory and discarded immediately.
+        </p>
+
+        <input
+          #cameraInput
+          type="file"
+          class="file-input"
+          accept="image/*,.heic,.heif"
+          capture="user"
+          (change)="onFileSelected($event)"
+        />
+        <input
+          #uploadInput
+          type="file"
+          class="file-input"
+          accept="image/*,.heic,.heif"
+          (change)="onFileSelected($event)"
+        />
+      </div>
+    </section>
+
+    <section class="how-it-works" aria-label="How Everafter works">
+      <div class="how-head">
+        <span class="eyebrow">Simple, private, yours</span>
+        <h2>How it works</h2>
+      </div>
+      <div class="how-grid">
+        <article class="how-card">
+          <span class="how-card__number">01</span>
+          <app-icon name="folder" [size]="22" />
+          <h3>One shared album</h3>
+          <p>
+            The family folder stays in Google Drive. We only make small
+            previews for finding faces.
+          </p>
+        </article>
+        <article class="how-card">
+          <span class="how-card__number">02</span>
+          <app-icon name="camera" [size]="22" />
+          <h3>Just one selfie</h3>
+          <p>
+            We look at the largest face in your photo and compare it with the
+            album — never the other way around.
+          </p>
+        </article>
+        <article class="how-card">
+          <span class="how-card__number">03</span>
+          <app-icon name="heart" [size]="22" />
+          <h3>Only your memories</h3>
+          <p>
+            Download the photos you appear in, alone or all at once. Everything
+            stays in the family.
+          </p>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <app-footer />
+</main>
+
+<app-searching [visible]="searching()" />

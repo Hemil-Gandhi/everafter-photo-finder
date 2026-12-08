@@ -1,0 +1,392 @@
+<app-header [showBack]="true" [showSetup]="true" />
+
+<main class="results page">
+  <div class="container">
+    <header class="results-head animate-in">
+      <div class="results-head__copy">
+        <span class="eyebrow">Your memories</span>
+        <h1>
+          @if (matchCount() > 0) {
+            We found you in<br />
+            <em
+              >{{ matchCount() }}
+              {{ matchCount() === 1 ? 'photo' : 'photos' }}</em
+            >
+          } @else {
+            A quiet<br />
+            <em>album page.</em>
+          }
+        </h1>
+        <p class="lead">
+          @if (totalCount() > 0) {
+            Tap any photo to see it larger. Download a single moment, or gather
+            them all at once.
+          } @else {
+            We could not find a clear match this time. Try another selfie with
+            your face in soft, even light.
+          }
+        </p>
+      </div>
+
+      <div class="results-head__actions">
+        @if (totalCount() > 0) {
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="toggleSelectMode()"
+          >
+            <app-icon [name]="selectMode() ? 'close' : 'check'" [size]="17" />
+            {{ selectMode() ? 'Cancel' : 'Select' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="share()"
+            title="Share the album link"
+          >
+            <app-icon name="share" [size]="16" />
+            Share
+          </button>
+          @if (matchCount() > 0) {
+            <button
+              type="button"
+              class="btn btn-primary"
+              (click)="downloadAll()"
+              [disabled]="downloading()"
+            >
+              @if (downloading()) {
+                <span class="spinner"></span>
+                Preparing…
+              } @else {
+                <app-icon name="download" [size]="17" />
+                Download all
+              }
+            </button>
+          }
+        }
+      </div>
+    </header>
+
+    @if (incomplete()) {
+      <div class="notice notice--warn results-notice">
+        <app-icon class="notice__icon" name="alert" [size]="18" />
+        <span>
+          Some photos are still being scanned, so this list may grow.
+          <a routerLink="/setup">See scan progress</a>.
+        </span>
+      </div>
+    }
+
+    @if (selectMode() && totalCount() > 0) {
+      <div class="select-bar">
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          (click)="toggleAll()"
+        >
+          <span class="checkbox" [class.is-checked]="allSelected()">
+            @if (allSelected()) {
+              <app-icon name="check" [size]="12" />
+            }
+          </span>
+          {{ allSelected() ? 'Clear all' : 'Select all' }}
+        </button>
+        <span class="select-bar__count">
+          {{ selectedCount() }} selected
+        </span>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          (click)="downloadSelected()"
+          [disabled]="selectedCount() === 0 || downloading()"
+        >
+          @if (downloading()) {
+            <span class="spinner"></span>
+            Preparing…
+          } @else {
+            <app-icon name="download" [size]="15" />
+            Download selected
+          }
+        </button>
+      </div>
+    }
+
+    @if (matches().length > 0) {
+      <section class="results-section" aria-label="Your photos">
+        <div class="results-section__head">
+          <h2>Your photos</h2>
+          <span class="results-section__meta">
+            {{ matches().length }}
+            {{ matches().length === 1 ? 'moment' : 'moments' }}
+            · {{ result()?.faces_indexed ?? 0 }} faces indexed
+          </span>
+        </div>
+
+        <div class="photo-grid">
+          @for (photo of matches(); track photo.id; let i = $index) {
+            <figure
+              class="photo-card"
+              [class.is-selected]="isSelected(photo.id)"
+              [style.animation-delay.ms]="i * 26"
+              (click)="togglePhoto(photo, $event)"
+              tabindex="0"
+              role="button"
+              [attr.aria-label]="'Open ' + photo.name"
+              (keydown.enter)="togglePhoto(photo, $event)"
+              (keydown.space)="togglePhoto(photo, $event); $event.preventDefault()"
+            >
+              <div class="photo-card__media">
+                <img
+                  [src]="photo.thumb"
+                  [alt]="photo.name"
+                  loading="lazy"
+                  decoding="async"
+                />
+
+                <span class="photo-card__score">
+                  <app-icon name="sparkles" [size]="11" />
+                  {{ scoreLabel(photo) }}
+                </span>
+
+                @if (selectMode()) {
+                  <span
+                    class="photo-card__check"
+                    [class.is-checked]="isSelected(photo.id)"
+                    aria-hidden="true"
+                  >
+                    @if (isSelected(photo.id)) {
+                      <app-icon name="check" [size]="14" />
+                    }
+                  </span>
+                } @else {
+                  <div class="photo-card__overlay">
+                    <button
+                      type="button"
+                      class="btn btn-icon photo-card__download"
+                      (click)="downloadPhoto(photo, $event)"
+                      [attr.aria-label]="'Download ' + photo.name"
+                      [title]="'Download ' + photo.name"
+                    >
+                      <app-icon name="download" [size]="16" />
+                    </button>
+                  </div>
+                }
+              </div>
+
+              <figcaption class="photo-card__caption">
+                <span class="photo-card__name truncate">{{ photo.name }}</span>
+                @if (photo.folder) {
+                  <span class="photo-card__folder truncate">
+                    <app-icon name="folder" [size]="11" />
+                    {{ photo.folder }}
+                  </span>
+                }
+              </figcaption>
+            </figure>
+          }
+        </div>
+      </section>
+    }
+
+    @if (maybe().length > 0) {
+      <section class="results-section results-section--maybe">
+        <button
+          type="button"
+          class="results-section__toggle"
+          (click)="showMaybe.set(!showMaybe())"
+          [attr.aria-expanded]="showMaybe()"
+        >
+          <div>
+            <h2>Possibly you</h2>
+            <span class="results-section__meta">
+              {{ maybe().length }} softer
+              {{ maybe().length === 1 ? 'match' : 'matches' }} — worth a look
+            </span>
+          </div>
+          <app-icon
+            name="chevron-right"
+            [size]="18"
+            class="results-section__chevron"
+            [class.is-open]="showMaybe()"
+          />
+        </button>
+
+        @if (showMaybe()) {
+          <div class="photo-grid photo-grid--maybe">
+            @for (photo of maybe(); track photo.id; let i = $index) {
+              <figure
+                class="photo-card"
+                [class.is-selected]="isSelected(photo.id)"
+                [style.animation-delay.ms]="i * 26"
+                (click)="togglePhoto(photo, $event)"
+                tabindex="0"
+                role="button"
+                [attr.aria-label]="'Open ' + photo.name"
+                (keydown.enter)="togglePhoto(photo, $event)"
+                (keydown.space)="togglePhoto(photo, $event); $event.preventDefault()"
+              >
+                <div class="photo-card__media">
+                  <img
+                    [src]="photo.thumb"
+                    [alt]="photo.name"
+                    loading="lazy"
+                    decoding="async"
+                  />
+
+                  <span class="photo-card__score photo-card__score--soft">
+                    {{ scoreLabel(photo) }}
+                  </span>
+
+                  @if (selectMode()) {
+                    <span
+                      class="photo-card__check"
+                      [class.is-checked]="isSelected(photo.id)"
+                      aria-hidden="true"
+                    >
+                      @if (isSelected(photo.id)) {
+                        <app-icon name="check" [size]="14" />
+                      }
+                    </span>
+                  } @else {
+                    <div class="photo-card__overlay">
+                      <button
+                        type="button"
+                        class="btn btn-icon photo-card__download"
+                        (click)="downloadPhoto(photo, $event)"
+                        [attr.aria-label]="'Download ' + photo.name"
+                        [title]="'Download ' + photo.name"
+                      >
+                        <app-icon name="download" [size]="16" />
+                      </button>
+                    </div>
+                  }
+                </div>
+
+                <figcaption class="photo-card__caption">
+                  <span class="photo-card__name truncate">{{ photo.name }}</span>
+                  @if (photo.folder) {
+                    <span class="photo-card__folder truncate">
+                      <app-icon name="folder" [size]="11" />
+                      {{ photo.folder }}
+                    </span>
+                  }
+                </figcaption>
+              </figure>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    @if (totalCount() === 0) {
+      <div class="empty-state results-empty">
+        <div class="empty-state__icon">
+          <app-icon name="search" [size]="30" />
+        </div>
+        <h3>No clear match this time</h3>
+        <p>
+          Try a different photo — facing the camera, alone in the frame, in soft
+          daylight. If the album is new, the first scan may still be running.
+        </p>
+        <div class="row">
+          <button type="button" class="btn btn-primary" (click)="startOver()">
+            <app-icon name="camera" [size]="17" />
+            Try another photo
+          </button>
+          <a class="btn btn-secondary" routerLink="/setup">
+            <app-icon name="settings" [size]="16" />
+            Album setup
+          </a>
+        </div>
+      </div>
+    }
+
+    @if (totalCount() > 0) {
+      <div class="results-footer">
+        <button type="button" class="btn btn-ghost" (click)="startOver()">
+          <app-icon name="arrow-left" [size]="16" />
+          Search with a different photo
+        </button>
+      </div>
+    }
+  </div>
+</main>
+
+<app-footer />
+
+@if (lightboxPhoto(); as photo) {
+  <div
+    class="lightbox"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="photo.name"
+    (click)="closeLightbox()"
+  >
+    <div class="lightbox__bar" (click)="$event.stopPropagation()">
+      <div class="lightbox__meta">
+        <span class="lightbox__name truncate">{{ photo.name }}</span>
+        <span class="lightbox__sub">
+          {{ (lightboxIndex() ?? 0) + 1 }} of {{ allPhotos().length }}
+          @if (photo.folder) {
+            · {{ photo.folder }}
+          }
+        </span>
+      </div>
+      <div class="lightbox__actions">
+        <button
+          type="button"
+          class="btn btn-icon lightbox__btn"
+          (click)="downloadPhoto(photo)"
+          aria-label="Download this photo"
+          title="Download"
+        >
+          <app-icon name="download" [size]="18" />
+        </button>
+        <button
+          type="button"
+          class="btn btn-icon lightbox__btn"
+          (click)="closeLightbox()"
+          aria-label="Close"
+          title="Close"
+        >
+          <app-icon name="close" [size]="18" />
+        </button>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="lightbox__nav lightbox__nav--prev"
+      (click)="previousPhoto(); $event.stopPropagation()"
+      aria-label="Previous photo"
+    >
+      <app-icon name="arrow-left" [size]="22" />
+    </button>
+
+    <figure class="lightbox__stage" (click)="$event.stopPropagation()">
+      <img
+        [src]="photo.preview"
+        [alt]="photo.name"
+        class="lightbox__image"
+        (click)="nextPhoto()"
+      />
+      <figcaption class="lightbox__caption">
+        <span class="chip chip--gold">{{ scoreLabel(photo) }}</span>
+        @if (photo.width && photo.height) {
+          <span class="lightbox__dims">
+            {{ photo.width }} × {{ photo.height }}
+          </span>
+        }
+      </figcaption>
+    </figure>
+
+    <button
+      type="button"
+      class="lightbox__nav lightbox__nav--next"
+      (click)="nextPhoto(); $event.stopPropagation()"
+      aria-label="Next photo"
+    >
+      <app-icon name="arrow-right" [size]="22" />
+    </button>
+  </div>
+}

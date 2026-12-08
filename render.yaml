@@ -1,0 +1,33 @@
+# Render Blueprint — the small always-on backend.
+#
+# SQLite, thumbnails, previews, models and the service-account key all live on
+# the persistent disk, so a deploy or restart never redoes the scan.
+#
+# Apply with: Render Dashboard → New → Blueprint → connect this repository.
+services:
+  - type: web
+    name: everafter-api
+    runtime: python
+    plan: starter
+    region: oregon
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    autoDeploy: true
+    disk:
+      name: everafter-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: ENABLE_DOCS
+        value: "0"
+      - key: MATCH_THRESHOLD
+        value: "0.38"
+      - key: MAYBE_THRESHOLD
+        value: "0.32"

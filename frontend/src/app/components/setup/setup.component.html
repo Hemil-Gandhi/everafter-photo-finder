@@ -1,0 +1,697 @@
+<app-header [showBack]="false" [showSetup]="false" [solid]="true" />
+
+<main class="setup page">
+  <div class="container">
+    <div class="page-head animate-in">
+      <div class="page-head__copy">
+        <span class="eyebrow">The control room</span>
+        <h1>
+          Bring the album<br />
+          <em>to life.</em>
+        </h1>
+        <p class="lead">
+          Connect the family Drive folder once, let the scan read every face,
+          and everyone can start finding their own memories.
+        </p>
+      </div>
+      <div class="page-head__actions">
+        <button type="button" class="btn btn-secondary" (click)="goHome()">
+          <app-icon name="arrow-left" [size]="16" />
+          Back to search
+        </button>
+        @if (setupComplete()) {
+          <a class="btn btn-primary" routerLink="/home">
+            <app-icon name="camera" [size]="17" />
+            Find my photos
+          </a>
+        }
+      </div>
+    </div>
+
+    <div class="setup-progress" aria-label="Setup steps">
+      <div class="setup-step" [class.is-done]="accountReady()">
+        <span class="setup-step__dot">
+          @if (accountReady()) {
+            <app-icon name="check" [size]="13" />
+          } @else {
+            1
+          }
+        </span>
+        <div>
+          <strong>Service account</strong>
+          <span>{{ accountReady() ? 'Connected' : 'Waiting for the key' }}</span>
+        </div>
+      </div>
+      <span class="setup-progress__line" [class.is-done]="accountReady()"></span>
+      <div class="setup-step" [class.is-done]="!!folder()">
+        <span class="setup-step__dot">
+          @if (folder()) {
+            <app-icon name="check" [size]="13" />
+          } @else {
+            2
+          }
+        </span>
+        <div>
+          <strong>Family folder</strong>
+          <span>{{ folder() ? 'Linked' : 'Paste the Drive link' }}</span>
+        </div>
+      </div>
+      <span
+        class="setup-progress__line"
+        [class.is-done]="!!folder()"
+      ></span>
+      <div class="setup-step" [class.is-done]="readyCount() > 0">
+        <span class="setup-step__dot">
+          @if (readyCount() > 0) {
+            <app-icon name="check" [size]="13" />
+          } @else {
+            3
+          }
+        </span>
+        <div>
+          <strong>First scan</strong>
+          <span>
+            @if (readyCount() > 0) {
+              {{ readyCount() }} ready
+            } @else if (scanRunning()) {
+              In progress
+            } @else {
+              Not started
+            }
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="setup-layout">
+      <div class="setup-main">
+        <!-- 1. Service account --------------------------------------------- -->
+        <section class="card setup-card animate-in">
+          <div class="card-head">
+            <div class="setup-card__title">
+              <span class="setup-card__index">01</span>
+              <div>
+                <h2>Google service account</h2>
+                <p>Read-only access to the family Drive folder.</p>
+              </div>
+            </div>
+            @if (accountReady()) {
+              <span class="chip chip--ok">
+                <span class="chip-dot"></span>
+                Connected
+              </span>
+            } @else {
+              <span class="chip chip--warn">
+                <span class="chip-dot"></span>
+                Needed
+              </span>
+            }
+          </div>
+
+          @if (accountReady()) {
+            <div class="account-box">
+              <div class="account-box__main">
+                <span class="label">Service account email</span>
+                <code class="account-email">{{ account()?.email }}</code>
+                <span class="small muted">
+                  Share the Drive folder with this address as
+                  <strong>Viewer</strong>. It can read photos, never edit or
+                  delete them.
+                </span>
+              </div>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                (click)="copyEmail()"
+              >
+                <app-icon name="copy" [size]="14" />
+                Copy email
+              </button>
+            </div>
+
+            <div class="account-meta">
+              <span class="small muted">
+                @if (accountManaged()) {
+                  Loaded from the hosting environment
+                  <code>GOOGLE_SERVICE_ACCOUNT_JSON</code>.
+                } @else {
+                  Stored privately on this server as
+                  <code>service-account.json</code>.
+                }
+              </span>
+              @if (!accountManaged()) {
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm"
+                  (click)="confirmRemoveAccount()"
+                  [disabled]="removingAccount() || scanRunning()"
+                >
+                  @if (removingAccount()) {
+                    <span class="spinner"></span>
+                    Removing…
+                  } @else {
+                    <app-icon name="trash" [size]="14" />
+                    Remove key
+                  }
+                </button>
+              }
+            </div>
+          } @else {
+            <div
+              class="key-drop"
+              [class.is-drag]="draggingKey()"
+              (dragover)="onKeyDrop($event)"
+              (dragleave)="draggingKey.set(false)"
+              (drop)="onKeyDrop($event)"
+            >
+              <div class="key-drop__icon">
+                <app-icon name="key" [size]="24" />
+              </div>
+              <div class="key-drop__copy">
+                <h3>Add the JSON key</h3>
+                <p>
+                  Drop the service account key here, or choose the file you
+                  downloaded from Google Cloud.
+                </p>
+              </div>
+              <button
+                type="button"
+                class="btn btn-primary"
+                (click)="keyInput.click()"
+                [disabled]="uploading()"
+              >
+                @if (uploading()) {
+                  <span class="spinner"></span>
+                  Checking…
+                } @else {
+                  <app-icon name="upload" [size]="17" />
+                  Choose JSON
+                }
+              </button>
+              <input
+                #keyInput
+                type="file"
+                class="file-input"
+                accept="application/json,.json"
+                (change)="onKeySelected($event)"
+              />
+            </div>
+
+            @if (account()?.error) {
+              <div class="field-error setup-error" role="alert">
+                <app-icon name="alert" [size]="16" />
+                <span>{{ account()?.error }}</span>
+              </div>
+            }
+
+            <p class="key-note">
+              <app-icon name="shield" [size]="14" />
+              The key stays on the server and is never sent to a browser.
+            </p>
+          }
+
+          @if (accountError()) {
+            <div class="field-error setup-error" role="alert">
+              <app-icon name="alert" [size]="16" />
+              <span>{{ accountError() }}</span>
+            </div>
+          }
+
+          <details class="guide">
+            <summary>
+              <span>
+                <app-icon name="info" [size]="16" />
+                How do I create this key? (first time only)
+              </span>
+              <app-icon name="chevron-right" [size]="16" class="guide__chevron" />
+            </summary>
+            <div class="guide__body">
+              <ol>
+                <li>
+                  Open
+                  <a
+                    href="https://console.cloud.google.com/"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    Google Cloud Console
+                    <app-icon name="external" [size]="11" />
+                  </a>
+                  and create a project (or pick one).
+                </li>
+                <li>
+                  Enable the
+                  <strong>Google Drive API</strong> from “APIs &amp; Services →
+                  Library”.
+                </li>
+                <li>
+                  Go to “APIs &amp; Services → Credentials → Create credentials
+                  → Service account”.
+                </li>
+                <li>
+                  Open the new account, choose <strong>Keys → Add key → Create
+                  new key → JSON</strong>, and download it.
+                </li>
+                <li>
+                  Share your Drive photo folder with the service account email
+                  from this page, as <strong>Viewer</strong>.
+                </li>
+                <li>Upload the JSON file above, then paste the folder link below.</li>
+              </ol>
+              <p class="small muted">
+                Google’s free tier is more than enough. Nothing is shared with
+                anyone outside this server and Google Drive.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <!-- 2. Folder ------------------------------------------------------ -->
+        <section class="card setup-card animate-in animate-in--delay-1">
+          <div class="card-head">
+            <div class="setup-card__title">
+              <span class="setup-card__index">02</span>
+              <div>
+                <h2>The family folder</h2>
+                <p>One Drive folder with every photo you want searchable.</p>
+              </div>
+            </div>
+            @if (folder()) {
+              <span class="chip chip--ok">
+                <span class="chip-dot"></span>
+                Linked
+              </span>
+            }
+          </div>
+
+          @if (folder(); as album) {
+            <div class="folder-current">
+              <span class="folder-current__icon">
+                <app-icon name="folder" [size]="22" />
+              </span>
+              <div class="folder-current__copy">
+                <strong>{{ album.name }}</strong>
+                <span class="small muted">Google Drive folder</span>
+              </div>
+              <a
+                class="btn btn-secondary btn-sm"
+                [href]="album.url"
+                target="_blank"
+                rel="noopener"
+              >
+                Open in Drive
+                <app-icon name="external" [size]="13" />
+              </a>
+            </div>
+          }
+
+          <form class="folder-form" (submit)="connectFolder($event)">
+            <label class="label" for="folder-url">
+              {{ folder() ? 'Change folder link' : 'Paste the Drive folder link' }}
+            </label>
+            <div class="folder-form__row">
+              <input
+                id="folder-url"
+                type="url"
+                class="input"
+                placeholder="https://drive.google.com/drive/folders/…"
+                [value]="folderUrl()"
+                (input)="folderUrl.set($any($event.target).value)"
+                [disabled]="scanRunning()"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button
+                type="submit"
+                class="btn btn-primary"
+                [disabled]="connectingFolder() || scanRunning()"
+              >
+                @if (connectingFolder()) {
+                  <span class="spinner"></span>
+                  Checking…
+                } @else {
+                  <app-icon name="check" [size]="16" />
+                  Connect
+                }
+              </button>
+            </div>
+          </form>
+
+          @if (folderError()) {
+            <div class="field-error setup-error" role="alert">
+              <app-icon name="alert" [size]="16" />
+              <span>{{ folderError() }}</span>
+            </div>
+          }
+
+          @if (scanRunning()) {
+            <p class="field-hint">
+              <app-icon name="info" [size]="12" />
+              Stop the current scan before changing folders.
+            </p>
+          }
+
+          <p class="field-hint folder-hint">
+            <app-icon name="info" [size]="12" />
+            Changing folders clears the old preview index. The next scan starts
+            fresh. Original photos are never moved.
+          </p>
+        </section>
+
+        <!-- 3. Scan -------------------------------------------------------- -->
+        <section class="card setup-card animate-in animate-in--delay-2">
+          <div class="card-head">
+            <div class="setup-card__title">
+              <span class="setup-card__index">03</span>
+              <div>
+                <h2>Scan the album</h2>
+                <p>Find faces once, then every search is quick.</p>
+              </div>
+            </div>
+            <span class="chip" [class.chip--ok]="scan()?.phase === 'done'">
+              <span class="chip-dot"></span>
+              {{ scanPhaseLabel() }}
+            </span>
+          </div>
+
+          <div class="scan-stats">
+            <div class="scan-stat">
+              <span class="scan-stat__value">{{ totalCount() }}</span>
+              <span class="scan-stat__label">Photos found</span>
+            </div>
+            <div class="scan-stat">
+              <span class="scan-stat__value">{{ readyCount() }}</span>
+              <span class="scan-stat__label">Ready</span>
+            </div>
+            <div class="scan-stat">
+              <span class="scan-stat__value">{{ faceCount() }}</span>
+              <span class="scan-stat__label">Faces indexed</span>
+            </div>
+            <div class="scan-stat">
+              <span class="scan-stat__value" [class.text-danger]="failedCount() > 0">
+                {{ failedCount() }}
+              </span>
+              <span class="scan-stat__label">Failed</span>
+            </div>
+          </div>
+
+          <div class="scan-progress" [class.is-active]="scanRunning()">
+            <div class="scan-progress__head">
+              <span class="scan-progress__message">
+                @if (scanRunning()) {
+                  <span class="spinner spinner--sm"></span>
+                  {{ scan()?.message || 'Scanning the album…' }}
+                } @else if (scan()?.error) {
+                  <app-icon name="alert" [size]="14" />
+                  {{ scan()?.error }}
+                } @else if (scan()?.message) {
+                  {{ scan()?.message }}
+                } @else {
+                  Ready when you are.
+                }
+              </span>
+              <span class="scan-progress__percent">{{ scanPercentLabel() }}</span>
+            </div>
+            <div class="progress-track">
+              <div
+                class="progress-fill"
+                [style.width.%]="scanPercent()"
+              ></div>
+            </div>
+            <div class="scan-progress__meta">
+              <span>
+                {{ scan()?.done ?? 0 }} processed
+                @if ((scan()?.failed ?? 0) > 0) {
+                  · {{ scan()?.failed }} failed
+                }
+                @if ((scan()?.total ?? 0) > 0) {
+                  · {{ scan()?.total }} total
+                }
+              </span>
+              <span>Last scan: {{ formatDate(lastScan()?.at) }}</span>
+            </div>
+          </div>
+
+          @if (error()) {
+            <div class="field-error setup-error" role="alert">
+              <app-icon name="alert" [size]="16" />
+              <span>{{ error() }}</span>
+            </div>
+          }
+
+          @if (!accountReady() || !folder()) {
+            <div class="notice notice--info setup-scan-notice">
+              <app-icon class="notice__icon" name="info" [size]="17" />
+              <span>
+                Connect the service account and the family folder first, then
+                the scan button wakes up.
+              </span>
+            </div>
+          }
+
+          <div class="scan-actions">
+            @if (scanRunning()) {
+              <button
+                type="button"
+                class="btn btn-danger"
+                (click)="cancelScan()"
+                [disabled]="cancellingScan()"
+              >
+                @if (cancellingScan()) {
+                  <span class="spinner"></span>
+                  Stopping…
+                } @else {
+                  <app-icon name="stop" [size]="16" />
+                  Stop scan
+                }
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn btn-primary"
+                (click)="startScan(false)"
+                [disabled]="!canScan() || startingScan()"
+              >
+                @if (startingScan()) {
+                  <span class="spinner"></span>
+                  Starting…
+                } @else {
+                  <app-icon
+                    [name]="readyCount() > 0 ? 'refresh' : 'sparkles'"
+                    [size]="17"
+                  />
+                  {{ readyCount() > 0 ? 'Scan for new photos' : 'Scan the album' }}
+                }
+              </button>
+
+              @if (failedCount() > 0) {
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  (click)="startScan(true)"
+                  [disabled]="!canScan() || startingScan()"
+                >
+                  <app-icon name="refresh" [size]="15" />
+                  Retry {{ failedCount() }} failed
+                </button>
+              }
+            }
+
+            @if (models()?.loading) {
+              <span class="scan-model">
+                <span class="spinner"></span>
+                Warming up the face engine…
+              </span>
+            } @else if (models()?.ready) {
+              <span class="scan-model scan-model--ok">
+                <app-icon name="check" [size]="13" />
+                Face engine ready
+              </span>
+            } @else if (models()?.error) {
+              <span class="scan-model scan-model--error">
+                <app-icon name="alert" [size]="13" />
+                {{ models()?.error }}
+              </span>
+            }
+          </div>
+
+          <p class="field-hint scan-note">
+            <app-icon name="info" [size]="12" />
+            Scans resume after a restart. Photos already indexed are skipped;
+            only new or changed files are processed.
+          </p>
+        </section>
+
+        <!-- 4. Privacy ----------------------------------------------------- -->
+        <section class="card setup-card setup-card--privacy animate-in animate-in--delay-3">
+          <div class="card-head">
+            <div class="setup-card__title">
+              <span class="setup-card__index">04</span>
+              <div>
+                <h2>Privacy &amp; stored data</h2>
+                <p>Know exactly what lives on this server.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="privacy-grid">
+            <div class="privacy-item">
+              <app-icon name="image" [size]="19" />
+              <div>
+                <strong>Originals stay in Drive</strong>
+                <p>
+                  We never copy full-resolution photos. Downloads stream
+                  straight from Google Drive.
+                </p>
+              </div>
+            </div>
+            <div class="privacy-item">
+              <app-icon name="user" [size]="19" />
+              <div>
+                <strong>Faces become numbers</strong>
+                <p>
+                  Each face is stored as a 128-number signature, not a photo you
+                  can look at.
+                </p>
+              </div>
+            </div>
+            <div class="privacy-item">
+              <app-icon name="camera" [size]="19" />
+              <div>
+                <strong>Selfies vanish</strong>
+                <p>
+                  Search selfies are used in memory and discarded right after
+                  the results are ready.
+                </p>
+              </div>
+            </div>
+            <div class="privacy-item">
+              <app-icon name="lock" [size]="19" />
+              <div>
+                <strong>The album stays locked</strong>
+                <p>
+                  One family PIN guards every page. Five wrong tries pause all
+                  logins for 15 minutes.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="privacy-danger">
+            <div>
+              <strong>Delete all face data</strong>
+              <p class="small muted">
+                Clears faces, thumbnails, previews, and the photo index. Your
+                Drive originals are untouched.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-danger btn-sm"
+              (click)="confirmDeleteFaceData()"
+              [disabled]="deletingData() || scanRunning() || totalCount() === 0"
+            >
+              @if (deletingData()) {
+                <span class="spinner"></span>
+                Deleting…
+              } @else {
+                <app-icon name="trash" [size]="14" />
+                Delete data
+              }
+            </button>
+          </div>
+
+          <div class="privacy-tech small muted">
+            <span>
+              Match threshold
+              <strong>{{ thresholds()?.match }}</strong>
+            </span>
+            <span>
+              Maybe threshold
+              <strong>{{ thresholds()?.maybe }}</strong>
+            </span>
+            <span>
+              Cached preview
+              <strong>{{ photos()?.cached ?? 0 }}</strong>
+            </span>
+          </div>
+        </section>
+      </div>
+
+      <!-- Sidebar ---------------------------------------------------------- -->
+      <aside class="setup-side">
+        <div class="card setup-side__card">
+          <span class="eyebrow eyebrow--plain">At a glance</span>
+          <h3 class="setup-side__title">The album today</h3>
+
+          <div class="side-stat">
+            <span>Ready photos</span>
+            <strong>{{ readyCount() }}</strong>
+          </div>
+          <div class="side-stat">
+            <span>Faces indexed</span>
+            <strong>{{ faceCount() }}</strong>
+          </div>
+          <div class="side-stat">
+            <span>Waiting</span>
+            <strong>{{ pendingCount() }}</strong>
+          </div>
+          <div class="side-stat">
+            <span>Failed</span>
+            <strong [class.text-danger]="failedCount() > 0">{{ failedCount() }}</strong>
+          </div>
+
+          <div class="card-divider"></div>
+
+          <div class="side-line">
+            <app-icon name="cloud" [size]="15" />
+            <span class="small">
+              {{ folder()?.name || 'No folder connected yet' }}
+            </span>
+          </div>
+          <div class="side-line">
+            <app-icon name="shield" [size]="15" />
+            <span class="small">
+              {{ accountReady() ? 'Drive access connected' : 'Drive access missing' }}
+            </span>
+          </div>
+          <div class="side-line">
+            <app-icon name="refresh" [size]="15" />
+            <span class="small">
+              Last scan {{ formatDate(lastScan()?.at) }}
+            </span>
+          </div>
+
+          @if (scanRunning()) {
+            <div class="side-scan">
+              <span class="spinner spinner--sm"></span>
+              <span class="small">Scanning now — you can keep this page open.</span>
+            </div>
+          }
+
+          @if (setupComplete()) {
+            <a class="btn btn-primary btn-block setup-side__cta" routerLink="/home">
+              <app-icon name="heart" [size]="16" />
+              Open the album
+            </a>
+          } @else {
+            <p class="side-note small muted">
+              Finish the three steps and the album is ready for the whole
+              family.
+            </p>
+          }
+        </div>
+
+        <div class="setup-side__help">
+          <span class="eyebrow eyebrow--plain">A gentle reminder</span>
+          <p class="small">
+            Share the folder only with the service account email — not with
+            individual family members. Everyone uses the same album PIN.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<app-footer />

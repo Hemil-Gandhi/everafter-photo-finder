@@ -1,0 +1,199 @@
+<div class="pin-page">
+  <section class="pin-art" aria-hidden="true">
+    <svg class="pin-art__branch" viewBox="0 0 460 720" fill="none">
+      <path
+        d="M350 720c-14-122-17-248 8-359 20-90 63-171 95-247"
+        stroke="currentColor"
+        stroke-width="1.2"
+        opacity=".55"
+      />
+      <path
+        d="M370 392c-51-7-92-35-116-81 49-3 91 28 116 81Z"
+        stroke="currentColor"
+        stroke-width="1.1"
+        opacity=".55"
+      />
+      <path
+        d="M383 322c-42-24-66-62-70-108 43 13 71 54 70 108Z"
+        stroke="currentColor"
+        stroke-width="1.1"
+        opacity=".45"
+      />
+      <path
+        d="M408 254c-32-31-46-70-37-110 33 23 49 65 37 110Z"
+        stroke="currentColor"
+        stroke-width="1.1"
+        opacity=".38"
+      />
+      <path
+        d="M397 463c42-11 80-37 101-75-43 1-83 27-101 75Z"
+        stroke="currentColor"
+        stroke-width="1.1"
+        opacity=".42"
+      />
+      <path
+        d="M380 551c45 3 87-12 118-43-41-11-88 4-118 43Z"
+        stroke="currentColor"
+        stroke-width="1.1"
+        opacity=".34"
+      />
+      <circle cx="453" cy="114" r="5" fill="currentColor" opacity=".5" />
+      <circle cx="436" cy="164" r="2.5" fill="currentColor" opacity=".45" />
+      <circle cx="417" cy="92" r="2" fill="currentColor" opacity=".4" />
+      <path
+        d="M59 720c26-97 55-186 109-264"
+        stroke="currentColor"
+        stroke-width="1"
+        opacity=".2"
+      />
+      <path
+        d="M113 552c-35-2-63-17-82-42 33-6 63 9 82 42Z"
+        stroke="currentColor"
+        stroke-width="1"
+        opacity=".2"
+      />
+    </svg>
+
+    <div class="pin-art__content">
+      <div class="pin-art__brand">
+        <span class="pin-art__mark">E</span>
+        <span class="pin-art__word">Everafter</span>
+      </div>
+      <div class="pin-art__quote">
+        <span class="pin-art__amp">&amp;</span>
+        <p class="pin-art__eyebrow">A family album, kept close</p>
+        <h2>Every memory,<br /><em>with you in it.</em></h2>
+        <p class="pin-art__copy">
+          One shared folder. Every face. Only the photos that belong to you.
+        </p>
+      </div>
+      <p class="pin-art__foot">
+        <app-icon name="shield" [size]="15" />
+        Private by design · just for family
+      </p>
+    </div>
+  </section>
+
+  <section class="pin-panel">
+    <div class="pin-panel__inner">
+      <div class="pin-mobile-brand">
+        <span class="pin-mobile-brand__mark">E</span>
+        <div>
+          <span class="pin-mobile-brand__word">Everafter</span>
+          <span class="pin-mobile-brand__sub">Family photo finder</span>
+        </div>
+      </div>
+
+      <div class="pin-card animate-in">
+        <div class="pin-symbol">
+          <app-icon name="lock" [size]="22" />
+        </div>
+
+        <span class="eyebrow eyebrow--dark">
+          {{ firstVisit() ? 'A first hello' : 'Family album' }}
+        </span>
+
+        <h1 class="pin-title">
+          {{ firstVisit() ? 'Create your family PIN' : 'Welcome back' }}
+        </h1>
+
+        <p class="pin-subtitle">
+          {{
+            firstVisit()
+              ? 'Choose one shared PIN to keep the album just for us.'
+              : 'Enter the family PIN to open the album.'
+          }}
+        </p>
+
+        @if (session.bootError()) {
+          <div class="notice notice--warn pin-boot-error" role="alert">
+            <app-icon class="notice__icon" name="wifi" [size]="18" />
+            <div>
+              <strong>The album is not answering.</strong>
+              <p class="small">{{ session.bootError() }}</p>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                (click)="retryServer()"
+                [disabled]="loading()"
+              >
+                <app-icon name="refresh" [size]="14" />
+                Try again
+              </button>
+            </div>
+          </div>
+        }
+
+        <form class="pin-form" (submit)="submit($event)" novalidate>
+          <div class="field">
+            <label class="label" for="family-pin">Family PIN</label>
+            <div class="input-wrap">
+              <input
+                #pinInput
+                id="family-pin"
+                class="input input--pin"
+                [type]="showPin() ? 'text' : 'password'"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                minlength="4"
+                maxlength="12"
+                autocomplete="current-password"
+                [attr.autocomplete]="firstVisit() ? 'new-password' : 'current-password'"
+                [value]="pin()"
+                (input)="onPinInput($event)"
+                aria-describedby="pin-hint"
+                [attr.aria-invalid]="!!error()"
+              />
+              <button
+                type="button"
+                class="btn btn-icon input-action"
+                (click)="showPin.set(!showPin())"
+                [attr.aria-label]="showPin() ? 'Hide PIN' : 'Show PIN'"
+                [title]="showPin() ? 'Hide PIN' : 'Show PIN'"
+              >
+                <app-icon [name]="showPin() ? 'eye-off' : 'eye'" [size]="17" />
+              </button>
+            </div>
+            <span class="field-hint" id="pin-hint">
+              {{
+                firstVisit()
+                  ? '4 to 12 digits. You only need it on family devices.'
+                  : 'Ask whoever set up the album if you have forgotten it.'
+              }}
+            </span>
+          </div>
+
+          @if (error()) {
+            <div class="field-error" role="alert">
+              <app-icon name="alert" [size]="16" />
+              <span>{{ error() }}</span>
+            </div>
+          }
+
+          <button
+            type="submit"
+            class="btn btn-primary btn-lg btn-block"
+            [disabled]="!canSubmit()"
+          >
+            @if (loading()) {
+              <span class="spinner"></span>
+              {{ firstVisit() ? 'Creating…' : 'Unlocking…' }}
+            } @else {
+              <app-icon name="heart" [size]="18" />
+              {{ firstVisit() ? 'Create PIN' : 'Unlock album' }}
+            }
+          </button>
+        </form>
+
+        <p class="pin-privacy">
+          <app-icon name="shield" [size]="14" />
+          Your selfie is never stored. Face data stays on your family server.
+        </p>
+      </div>
+
+      <p class="pin-footnote">
+        Everafter · Made for the photos we keep
+      </p>
+    </div>
+  </section>
+</div>

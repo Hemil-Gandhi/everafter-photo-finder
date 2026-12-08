@@ -1,0 +1,37 @@
+# Secrets and keys — never commit these
+backend/service-account.json
+backend/*service-account*.json
+.env
+.env.*
+!.env.example
+
+# Local data, previews and downloaded models
+backend/data.db
+backend/data.db-*
+backend/cache/
+backend/models/
+*.db-wal
+*.db-shm
+
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Node / Angular
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+npm-debug.log*
+
+# Deploy CLI
+.vercel/
+
+# Portable tools and test leftovers
+.tools/
+*.log
+coverage/
+.DS_Store
+Thumbs.db
